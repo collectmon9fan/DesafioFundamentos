@@ -1,0 +1,323 @@
+# ==========================================================
+# MEDICRURAL-PE
+# Fundamentos de Programacion - UPN
+# ==========================================================
+
+import os
+import matplotlib.pyplot as plt
+from datetime import datetime
+from google.colab import files
+
+ARCHIVO = "inventario_medicrural.txt"
+medicamentos = []
+
+# 1. CARGAR INVENTARIO DESDE EL ARCHIVO
+def cargar_inventario():
+    if os.path.exists(ARCHIVO):
+        with open(ARCHIVO, "r", encoding="utf-8") as archivo:
+            for linea in archivo:
+                datos = linea.rstrip("\n").split("|")
+
+                if len(datos) == 6:
+                    medicamentos.append({
+                        "codigo": datos[0],
+                        "nombre": datos[1],
+                        "cantidad": int(datos[2]),
+                        "minimo": int(datos[3]),
+                        "establecimiento": datos[4],
+                        "fecha": datos[5]
+                    })
+
+
+# 2. GUARDAR INVENTARIO EN TXT
+def guardar_inventario():
+    with open(ARCHIVO, "w", encoding="utf-8") as archivo:
+        for medicamento in medicamentos:
+            linea = (
+                medicamento["codigo"] + "|" +
+                medicamento["nombre"] + "|" +
+                str(medicamento["cantidad"]) + "|" +
+                str(medicamento["minimo"]) + "|" +
+                medicamento["establecimiento"] + "|" +
+                medicamento["fecha"] + "\n"
+            )
+            archivo.write(linea)
+
+
+# 3. VALIDAR TEXTOS
+def leer_texto(mensaje):
+    while True:
+        texto = input(mensaje).strip()
+
+        if texto and "|" not in texto and "\n" not in texto:
+            return texto
+
+        print("Ingresa un texto valido.")
+
+
+# 4. REGISTRAR MEDICAMENTO
+def registrar_medicamento():
+    print("\n--- REGISTRAR MEDICAMENTO ---")
+
+    nombre = leer_texto("Nombre del medicamento o insumo: ")
+    establecimiento = leer_texto("Establecimiento de salud: ")
+
+    try:
+        cantidad = int(input("Cantidad disponible: "))
+        minimo = int(input("Cantidad minima necesaria: "))
+
+        if cantidad < 0 or minimo < 0:
+            print("Las cantidades no pueden ser negativas.")
+            return
+
+    except ValueError:
+        print("Debes ingresar cantidades numericas.")
+        return
+
+    codigo = "MED" + str(len(medicamentos) + 1).zfill(4)
+
+    medicamento = {
+        "codigo": codigo,
+        "nombre": nombre,
+        "cantidad": cantidad,
+        "minimo": minimo,
+        "establecimiento": establecimiento,
+        "fecha": datetime.now().strftime("%d/%m/%Y %H:%M")
+    }
+
+    medicamentos.append(medicamento)
+    guardar_inventario()
+
+    print("\nMedicamento registrado correctamente.")
+    print("Codigo asignado:", codigo)
+
+    if cantidad == 0:
+        print("ALERTA CRITICA: No hay unidades disponibles.")
+    elif cantidad <= minimo:
+        print("ALERTA: Se necesita reponer este producto.")
+    else:
+        print("Stock suficiente segun el minimo registrado.")
+
+
+# 5. BUSCAR MEDICAMENTO POR CODIGO
+def buscar_medicamento():
+    codigo = input("\nIngresa el codigo del medicamento: ").strip()
+
+    for medicamento in medicamentos:
+        if medicamento["codigo"].lower() == codigo.lower():
+            print("\n--- MEDICAMENTO ENCONTRADO ---")
+            print("Codigo:", medicamento["codigo"])
+            print("Nombre:", medicamento["nombre"])
+            print("Cantidad:", medicamento["cantidad"])
+            print("Cantidad minima:", medicamento["minimo"])
+            print("Establecimiento:", medicamento["establecimiento"])
+            print("Fecha de registro:", medicamento["fecha"])
+
+            if medicamento["cantidad"] == 0:
+                print("Estado: CRITICO")
+            elif medicamento["cantidad"] <= medicamento["minimo"]:
+                print("Estado: REPOSICION NECESARIA")
+            else:
+                print("Estado: STOCK SUFICIENTE")
+
+            return
+
+    print("No se encontro el medicamento.")
+
+
+# 6. MOSTRAR INVENTARIO ORDENADO
+def listar_inventario():
+    if not medicamentos:
+        print("\nNo hay medicamentos registrados.")
+        return
+
+    print("\n--- INVENTARIO ORDENADO POR NOMBRE ---")
+
+    ordenados = sorted(
+        medicamentos,
+        key=lambda medicamento: medicamento["nombre"].lower()
+    )
+
+    for medicamento in ordenados:
+        print("------------------------------")
+        print("Codigo:", medicamento["codigo"])
+        print("Nombre:", medicamento["nombre"])
+        print("Cantidad:", medicamento["cantidad"])
+        print("Establecimiento:", medicamento["establecimiento"])
+
+        if medicamento["cantidad"] == 0:
+            print("Estado: CRITICO")
+        elif medicamento["cantidad"] <= medicamento["minimo"]:
+            print("Estado: REPOSICION NECESARIA")
+        else:
+            print("Estado: STOCK SUFICIENTE")
+
+    print("------------------------------")
+    print("Total de productos:", len(medicamentos))
+
+
+# 7. MOSTRAR ALERTAS POR PRIORIDAD
+def mostrar_alertas():
+    if not medicamentos:
+        print("\nNo hay medicamentos registrados.")
+        return
+
+    hay_alertas = False
+
+    print("\n--- ALERTAS DE DESABASTECIMIENTO ---")
+
+    # Primera prioridad: productos sin existencias
+    for medicamento in medicamentos:
+        if medicamento["cantidad"] == 0:
+            print("CRITICO:", medicamento["nombre"],
+                  "- Sin existencias")
+            hay_alertas = True
+
+    # Segunda prioridad: productos por debajo del minimo
+    for medicamento in medicamentos:
+        if (medicamento["cantidad"] > 0 and
+                medicamento["cantidad"] <= medicamento["minimo"]):
+            print("REPOSICION:", medicamento["nombre"],
+                  "- Cantidad:", medicamento["cantidad"])
+            hay_alertas = True
+
+    if not hay_alertas:
+        print("No hay alertas segun los minimos registrados.")
+
+
+# 8. GENERAR GRAFICO DE BARRAS
+def generar_grafico():
+    if not medicamentos:
+        print("\nNo hay datos para generar el grafico.")
+        return
+
+    nombres = []
+    cantidades = []
+
+    for medicamento in medicamentos:
+        nombres.append(medicamento["nombre"])
+        cantidades.append(medicamento["cantidad"])
+
+    plt.figure(figsize=(10, 5))
+    barras = plt.bar(nombres, cantidades)
+
+    plt.title("Inventario de MedicRural-PE")
+    plt.xlabel("Medicamentos e insumos")
+    plt.ylabel("Unidades disponibles")
+    plt.xticks(rotation=25, ha="right")
+    plt.grid(axis="y", linestyle="--", alpha=0.3)
+
+    for barra in barras:
+        altura = barra.get_height()
+        plt.text(
+            barra.get_x() + barra.get_width() / 2,
+            altura,
+            str(int(altura)),
+            ha="center",
+            va="bottom"
+        )
+
+    plt.tight_layout()
+    plt.show()
+
+    print("Grafico generado correctamente.")
+
+
+# 9. GENERAR REPORTE DE INVENTARIO
+def generar_reporte():
+    if not medicamentos:
+        print("\nNo hay medicamentos para generar el reporte.")
+        return
+
+    with open("reporte_medicrural.txt", "w",
+              encoding="utf-8") as archivo:
+
+        archivo.write("REPORTE MEDICRURAL-PE\n")
+        archivo.write("Fecha: " +
+                      datetime.now().strftime("%d/%m/%Y %H:%M") + "\n\n")
+
+        total = 0
+
+        archivo.write("INVENTARIO COMPLETO\n")
+
+        for medicamento in medicamentos:
+            archivo.write(
+                medicamento["codigo"] + " - " +
+                medicamento["nombre"] + " - " +
+                str(medicamento["cantidad"]) + " unidades\n"
+            )
+            total += medicamento["cantidad"]
+
+        archivo.write("\nALERTAS POR PRIORIDAD\n")
+
+        for medicamento in medicamentos:
+            if medicamento["cantidad"] == 0:
+                archivo.write(
+                    "CRITICO: " + medicamento["nombre"] + "\n"
+                )
+
+        for medicamento in medicamentos:
+            if (medicamento["cantidad"] > 0 and
+                    medicamento["cantidad"] <= medicamento["minimo"]):
+                archivo.write(
+                    "REPOSICION: " + medicamento["nombre"] + "\n"
+                )
+
+        archivo.write("\nTotal de unidades: " + str(total) + "\n")
+
+    print("Reporte generado: reporte_medicrural.txt")
+
+
+# 10. MENU PRINCIPAL
+def menu():
+    cargar_inventario()
+
+    while True:
+        print("\n================================")
+        print("       MEDICRURAL-PE")
+        print("================================")
+        print("1. Registrar medicamento")
+        print("2. Buscar medicamento por codigo")
+        print("3. Listar inventario ordenado")
+        print("4. Mostrar alertas")
+        print("5. Generar grafico de barras")
+        print("6. Generar reporte TXT")
+        print("7. Descargar archivo TXT")
+        print("8. Salir")
+        print("================================")
+
+        opcion = input("Selecciona una opcion: ").strip()
+
+        if opcion == "1":
+            registrar_medicamento()
+
+        elif opcion == "2":
+            buscar_medicamento()
+
+        elif opcion == "3":
+            listar_inventario()
+
+        elif opcion == "4":
+            mostrar_alertas()
+
+        elif opcion == "5":
+            generar_grafico()
+
+        elif opcion == "6":
+            generar_reporte()
+
+        elif opcion == "7":
+            guardar_inventario()
+            files.download(ARCHIVO)
+
+        elif opcion == "8":
+            guardar_inventario()
+            print("Programa finalizado.")
+            break
+
+        else:
+            print("Opcion incorrecta. Elige del 1 al 8.")
+
+
+# INICIAR PROGRAMA
+menu()
